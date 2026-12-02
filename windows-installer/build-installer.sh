@@ -34,6 +34,7 @@ rsync -a \
   --exclude='.git' --exclude='node_modules' --exclude='server/data' \
   --exclude='server/uploads/*' --exclude='tizen-app/.build' \
   --exclude='tizen-app/.manifest.tmp' --exclude='tizen-app/*signature*.xml' \
+  --exclude='android-app/.build' \
   --exclude='.DS_Store' --exclude='windows-installer' --exclude='.claude' \
   "$PROJECT_ROOT/" "$STAGE/app/"
 mkdir -p "$STAGE/app/server/uploads"

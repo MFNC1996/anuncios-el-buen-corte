@@ -18,6 +18,15 @@ tizen-app/samsung-cert/password.txt
 windows-installer/stage/
 windows-installer/dist/
 windows-installer/.node-win-x64.zip
+# Misma lógica que samsung-cert/password.txt: la clave del keystore de
+# firma del APK Android vive solo en el filesystem, nunca en git.
+android-app/keystore/password.txt
+android-app/.build/
+# android-app/dist/cartelera.apk SÍ se commitea a propósito (ver su
+# build-apk.sh): es el binario ya armado que server/routes/android.js
+# instala directo en la TV, mismo criterio que tizen-studio-installer.exe.
+*.apk
+!android-app/dist/cartelera.apk
 
 windows-installer/tools/node_modules/
 scripts/.release-stage/

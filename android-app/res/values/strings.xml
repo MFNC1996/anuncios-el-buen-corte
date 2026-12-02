@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Cartelera El Buen Corte</string>
+    <!-- Solo se usa si la app se abre sin que nadie le haya pasado nunca una
+         URL real (ni como "extra" del intent de deploy, ni guardada de una
+         vez anterior en SharedPreferences) — ver MainActivity.resolvePlayerUrl.
+         El valor real de cada local lo pone server/routes/android.js al
+         lanzar la app, sin recompilar el .apk. -->
+    <string name="player_url">http://localhost:4010/player/1</string>
+</resources>

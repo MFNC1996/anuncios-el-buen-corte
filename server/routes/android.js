@@ -1,8 +1,6 @@
 const path = require('path');
-const os = require('os');
 const fs = require('fs');
 const express = require('express');
-const multer = require('multer');
 const { broadcast } = require('../ws');
 const { detectServerIp } = require('../network-info');
 const { spawnSafe, killTree } = require('../spawn-safe');
@@ -11,15 +9,89 @@ const jobLock = require('../job-lock');
 const router = express.Router();
 const INSTALL_ROOT = path.join(__dirname, '..', '..');
 const ADB_EXE = path.join(INSTALL_ROOT, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
+// App propia (WebView a pantalla completa, android-app/), compilada una sola
+// vez con android-app/build-apk.sh y commiteada acá — mismo criterio que
+// tizen-studio-installer.exe: un binario ya armado, listo para que el
+// servidor lo instale con "adb install" sin depender de tener el SDK de
+// Android completo en el PC del local. No lleva ninguna URL grabada adentro:
+// la URL de la cartelera se la pasa este mismo deploy() como "extra" del
+// intent que abre la app (ver MainActivity.java), así un solo .apk sirve
+// para cualquier local/pantalla sin recompilar.
+const CARTELERA_APK_PATH = path.join(INSTALL_ROOT, 'android-app', 'dist', 'cartelera.apk');
+const CARTELERA_PACKAGE = 'cl.elbuencorte.cartelera';
+const CARTELERA_COMPONENT = `${CARTELERA_PACKAGE}/.MainActivity`;
 const IPV4_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
-const JOB_TIMEOUT_MS = 60 * 1000;
+// Igual que IPV4_RE pero con un ":puerto" opcional al final — para el caso
+// de "Depuración inalámbrica" (ver parseTarget más abajo), donde el puerto
+// de conexión real no es el 5555 de siempre.
+const IPV4_WITH_PORT_RE = /^(\d{1,3}\.){3}\d{1,3}(:\d{1,5})?$/;
+// Subido de 60s a 90s: el deploy ahora hace más llamadas de adb en serie
+// (conectar, listar paquetes, abrir el navegador, revisar qué quedó en
+// primer plano) para confirmar de verdad que la TV cambió de pantalla, no
+// solo que el comando no devolvió un error.
+const JOB_TIMEOUT_MS = 90 * 1000;
 
 function adbAvailable() {
   return fs.existsSync(ADB_EXE);
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// La IP de la TV puede venir sola ("192.168.1.42", el puerto clásico 5555
+// de siempre) o con su propio puerto ("192.168.1.42:41231") — los Android/
+// Google TV modernos (Android 11+) separan "Depuración USB" de "Depuración
+// inalámbrica" (Wireless debugging): esta última no escucha en el 5555
+// fijo de antes, sino en un puerto que cambia cada vez y que primero hay
+// que emparejar con un código (ver /pair más abajo) antes de poder
+// conectar normalmente — el puerto de conexión real que muestra esa
+// pantalla de la TV es distinto al puerto de emparejamiento.
+function parseTarget(tvIp) {
+  const [host, port] = String(tvIp).split(':');
+  return `${host}:${port || '5555'}`;
+}
+
 router.get('/check', (req, res) => {
   res.json({ ready: adbAvailable(), serverIp: detectServerIp(), busy: jobLock.isBusy(), busyWith: jobLock.currentLabel() });
+});
+
+// Emparejamiento de "Depuración inalámbrica" (Android 11+): a diferencia
+// del modo viejo (activar un toggle y listo, puerto 5555 fijo), este exige
+// un "adb pair" único con un código de 6 dígitos ANTES de poder conectar —
+// la TV muestra una pantalla separada para esto ("Emparejar dispositivo con
+// código"), con su propia IP:puerto (normalmente distinto del puerto de
+// conexión real que se usa después en "IP de la TV"). Solo hace falta una
+// vez por TV; una vez emparejada, sigue sirviendo aunque se reinicie la TV.
+router.post('/pair', (req, res) => {
+  const { pairAddress, code } = req.body;
+  if (!pairAddress || !IPV4_WITH_PORT_RE.test(pairAddress) || !pairAddress.includes(':')) {
+    return res.status(400).json({ error: 'La dirección de emparejamiento debe ser IP:puerto (la que muestra la TV)' });
+  }
+  if (!code || !/^\d{6}$/.test(String(code))) {
+    return res.status(400).json({ error: 'El código de emparejamiento son 6 dígitos' });
+  }
+  if (!adbAvailable()) return res.status(409).json({ error: 'No se encontraron las herramientas de Android en este PC' });
+
+  broadcast('android:log', { line: `Emparejando con ${pairAddress}...` });
+  const started = runTrackedJob({
+    label: 'android-pair',
+    doneEvent: 'android:done',
+    logEvent: 'android:log',
+    fn: async (cancelToken) => {
+      const { output } = await runAdb(['pair', pairAddress, String(code)], 'android:log', cancelToken);
+      const ok = /success|paired/i.test(output);
+      broadcast('android:log', {
+        line: ok
+          ? '==> Emparejado. Ahora escribe la IP y el puerto de CONEXIÓN (no el de emparejamiento) en "IP de la TV" de abajo.'
+          : '==> No se pudo emparejar — revisa que el código no haya expirado (son válidos por poco tiempo) y vuelve a intentar con uno nuevo.',
+      });
+      return ok;
+    },
+  });
+
+  if (!started) return res.status(409).json({ error: `Ya hay una operación en curso (${jobLock.currentLabel()})` });
+  res.status(202).json({ started: true });
 });
 
 // Corre un comando de adb y manda la salida por WebSocket a medida que
@@ -84,31 +156,71 @@ function runTrackedJob({ label, doneEvent, logEvent, fn }) {
   return true;
 }
 
+async function currentForegroundPackage(target, cancelToken) {
+  // "dumpsys window windows" es más viejo pero más compatible entre
+  // versiones de Android TV que el "dumpsys window" más nuevo — se prueban
+  // los dos patrones de línea que trae históricamente ("mCurrentFocus" y
+  // "mFocusedApp") porque el formato cambió entre versiones de Android.
+  const { output } = await runAdb(['-s', target, 'shell', 'dumpsys', 'window', 'windows'], 'android:log', cancelToken);
+  const line = output.split('\n').find((l) => /mCurrentFocus|mFocusedApp/.test(l)) || '';
+  const match = line.match(/([a-zA-Z0-9_.]+)\/[a-zA-Z0-9_.$]+/);
+  return match ? match[1] : null;
+}
+
 async function deploy(tvIp, playerUrl, cancelToken) {
-  const target = `${tvIp}:5555`;
+  const target = parseTarget(tvIp);
   broadcast('android:log', { line: `==> Conectando a ${target}...` });
-  const { output } = await runAdb(['connect', target], 'android:log', cancelToken);
-  if (!/connected/i.test(output)) {
+  const { output: connectOutput } = await runAdb(['connect', target], 'android:log', cancelToken);
+  if (!/connected/i.test(connectOutput)) {
     throw new Error(
-      'No se pudo conectar. Revisa que la depuración por red/USB esté activada en la TV y que la IP sea correcta.'
+      'No se pudo conectar. Revisa que la depuración por red/USB esté activada en la TV y que la IP sea correcta. ' +
+        'Si la TV es un Android/Google TV moderno (Android 11+) con "Depuración inalámbrica", puede que use un puerto ' +
+        'distinto a 5555 y necesite emparejarse primero con el botón de abajo.'
     );
   }
 
-  broadcast('android:log', { line: `==> Abriendo ${playerUrl} en la TV...` });
+  if (!fs.existsSync(CARTELERA_APK_PATH)) {
+    throw new Error('No se encontró android-app/dist/cartelera.apk junto al programa. Reinstala con la versión más reciente.');
+  }
+
+  broadcast('android:log', { line: '==> Instalando la app "Cartelera El Buen Corte" en la TV...' });
+  const { output: installOutput } = await runAdb(['-s', target, 'install', '-r', CARTELERA_APK_PATH], 'android:log', cancelToken);
+  if (!/success/i.test(installOutput)) {
+    const lastLine = installOutput.trim().split('\n').pop() || installOutput;
+    throw new Error(`La TV rechazó la instalación de la app (${lastLine}).`);
+  }
+
+  broadcast('android:log', { line: `==> Abriendo la app con ${playerUrl}...` });
   const start = await runAdb(
-    ['-s', target, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', playerUrl],
+    [
+      '-s', target, 'shell', 'am', 'start',
+      '-n', CARTELERA_COMPONENT,
+      '-a', 'android.intent.action.MAIN',
+      '-e', 'player_url', playerUrl,
+    ],
     'android:log',
     cancelToken
   );
   if (start.code !== 0 || /error/i.test(start.output)) {
-    throw new Error('La TV no abrió la cartelera. Revisa que haya un navegador/Fully Kiosk instalado.');
+    throw new Error('La TV no abrió la app recién instalada.');
   }
-  broadcast('android:log', { line: '==> Listo. Revisa la pantalla de la TV.' });
+
+  // "am start" puede "funcionar" (código 0, sin la palabra "error") y aun
+  // así no haber dejado la app realmente en pantalla — se confirma
+  // revisando qué app quedó de verdad en primer plano después de intentarlo.
+  await sleep(1500);
+  const foreground = await currentForegroundPackage(target, cancelToken);
+  if (foreground && foreground !== CARTELERA_PACKAGE) {
+    throw new Error(`La TV no quedó mostrando la app (sigue en "${foreground}") — prueba de nuevo o reinicia la TV.`);
+  }
+  broadcast('android:log', {
+    line: '==> Listo. "Cartelera El Buen Corte" ya está instalada — búscala en el menú Apps de la TV.',
+  });
 }
 
 router.post('/deploy', (req, res) => {
   const { tvIp, serverIp } = req.body;
-  if (!tvIp || !IPV4_RE.test(tvIp)) return res.status(400).json({ error: 'La IP de la TV no es válida' });
+  if (!tvIp || !IPV4_WITH_PORT_RE.test(tvIp)) return res.status(400).json({ error: 'La IP de la TV no es válida' });
   if (!serverIp || !IPV4_RE.test(serverIp)) return res.status(400).json({ error: 'La IP del servidor no es válida' });
   if (!adbAvailable()) return res.status(409).json({ error: 'No se encontraron las herramientas de Android en este PC' });
 
@@ -123,103 +235,6 @@ router.post('/deploy', (req, res) => {
   });
 
   if (!started) return res.status(409).json({ error: `Ya hay una operación en curso (${jobLock.currentLabel()})` });
-  res.status(202).json({ started: true });
-});
-
-// Abre la ficha de Fully Kiosk Browser en la Play Store de la TV (no en
-// Fire TV Stick, que no tiene Play Store — ahí se sigue instalando a mano
-// por ADB, como ya explica la guía). No instala nada por sí solo: solo deja
-// la pantalla de instalar lista para apretar "Instalar" con el control.
-async function openPlayStore(tvIp, cancelToken) {
-  const target = `${tvIp}:5555`;
-  const { output: connectOutput } = await runAdb(['connect', target], 'android:log', cancelToken);
-  if (!/connected/i.test(connectOutput)) {
-    throw new Error('No se pudo conectar a la TV. Revisa la IP y que la depuración por red esté activada.');
-  }
-  const { output } = await runAdb(
-    ['-s', target, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', 'market://details?id=de.ozerov.fully'],
-    'android:log',
-    cancelToken
-  );
-  if (/error/i.test(output)) {
-    throw new Error('La TV no abrió la Play Store (¿es un Fire TV Stick? esos no tienen Play Store).');
-  }
-  broadcast('android:log', { line: '==> Abrí la Play Store en la TV. Aprieta "Instalar" con el control.' });
-}
-
-router.post('/open-play-store', (req, res) => {
-  const { tvIp } = req.body;
-  if (!tvIp || !IPV4_RE.test(tvIp)) return res.status(400).json({ error: 'La IP de la TV no es válida' });
-  if (!adbAvailable()) return res.status(409).json({ error: 'No se encontraron las herramientas de Android en este PC' });
-
-  const started = runTrackedJob({
-    label: 'android-open-store',
-    doneEvent: 'android:done',
-    logEvent: 'android:log',
-    fn: (cancelToken) => openPlayStore(tvIp, cancelToken),
-  });
-
-  if (!started) return res.status(409).json({ error: `Ya hay una operación en curso (${jobLock.currentLabel()})` });
-  res.status(202).json({ started: true });
-});
-
-// Instala un .apk que el usuario ya tiene descargado en este PC (ej. Fully
-// Kiosk Browser para Fire TV Stick, que no está en la tienda de Amazon). No
-// se redistribuye ningún archivo de terceros: el usuario sube el suyo.
-const apkUpload = multer({
-  dest: os.tmpdir(),
-  limits: { fileSize: 150 * 1024 * 1024 },
-  fileFilter: (req, file, cb) => {
-    if (!file.originalname.toLowerCase().endsWith('.apk')) return cb(new Error('El archivo debe ser un .apk'));
-    cb(null, true);
-  },
-});
-
-router.post('/install-apk', apkUpload.single('apk'), (req, res) => {
-  const { tvIp } = req.body;
-  const cleanup = () => req.file && fs.unlink(req.file.path, () => {});
-
-  if (!req.file) return res.status(400).json({ error: 'Falta el archivo .apk' });
-  if (!tvIp || !IPV4_RE.test(tvIp)) {
-    cleanup();
-    return res.status(400).json({ error: 'La IP de la TV no es válida' });
-  }
-  if (!adbAvailable()) {
-    cleanup();
-    return res.status(409).json({ error: 'No se encontraron las herramientas de Android en este PC' });
-  }
-
-  const target = `${tvIp}:5555`;
-  const apkName = req.file.originalname;
-  const apkPath = req.file.path;
-  broadcast('android:log', { line: `Instalando ${apkName} en ${tvIp}...` });
-
-  const started = runTrackedJob({
-    label: 'android-install-apk',
-    doneEvent: 'android:done',
-    logEvent: 'android:log',
-    fn: async (cancelToken) => {
-      try {
-        await runAdb(['connect', target], 'android:log', cancelToken);
-        const { code, output } = await runAdb(['-s', target, 'install', '-r', apkPath], 'android:log', cancelToken);
-        const ok = code === 0 && /success/i.test(output);
-        broadcast('android:log', {
-          line: ok ? '==> Instalado correctamente.' : '==> La instalación no terminó en éxito, revisa el registro de arriba.',
-        });
-        return ok;
-      } finally {
-        // Antes, si "adb connect" fallaba al arrancar (ej. error ENOENT del
-        // propio proceso), cleanup() nunca se alcanzaba y el .apk subido
-        // (hasta 150MB) quedaba para siempre en la carpeta temporal.
-        cleanup();
-      }
-    },
-  });
-
-  if (!started) {
-    cleanup();
-    return res.status(409).json({ error: `Ya hay una operación en curso (${jobLock.currentLabel()})` });
-  }
   res.status(202).json({ started: true });
 });
 

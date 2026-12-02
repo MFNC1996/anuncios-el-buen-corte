@@ -974,9 +974,8 @@
   const BUSY_LABELS = {
     'tizen-deploy': 'instalando en una TV Samsung',
     'tizen-install-sdk': 'instalando el SDK de Tizen',
-    'android-deploy': 'abriendo la cartelera en una TV Android',
-    'android-open-store': 'abriendo la Play Store en una TV',
-    'android-install-apk': 'instalando un .apk en una TV',
+    'android-deploy': 'instalando la cartelera en una TV Android',
+    'android-pair': 'emparejando con una TV Android',
     'update-apply': 'actualizando el software',
   };
 
@@ -1129,11 +1128,11 @@
   const androidScreenSelect = document.getElementById('android-screen-select');
   const androidTvIpInput = document.getElementById('android-tv-ip');
   const androidDeployBtn = document.getElementById('android-deploy');
-  const androidOpenStoreBtn = document.getElementById('android-open-store');
   const androidScanBtn = document.getElementById('android-scan');
   const androidScanResults = document.getElementById('android-scan-results');
-  const androidApkFile = document.getElementById('android-apk-file');
-  const androidInstallApkBtn = document.getElementById('android-install-apk');
+  const androidPairAddressInput = document.getElementById('android-pair-address');
+  const androidPairCodeInput = document.getElementById('android-pair-code');
+  const androidPairBtn = document.getElementById('android-pair');
   const androidLog = document.getElementById('android-log');
   const androidSpinner = document.getElementById('android-spinner');
   let androidServerIp = '';
@@ -1161,7 +1160,7 @@
   }
 
   function setAndroidBusy(busy) {
-    [androidDeployBtn, androidOpenStoreBtn, androidInstallApkBtn].forEach((b) => (b.disabled = busy));
+    [androidDeployBtn, androidPairBtn].forEach((b) => (b.disabled = busy));
   }
 
   async function checkAndroidReadiness() {
@@ -1216,47 +1215,18 @@
     }
   });
 
-  androidOpenStoreBtn.addEventListener('click', async () => {
-    const tvIp = androidTvIpInput.value.trim();
-    if (!tvIp) {
-      showToast('Completa la IP de la TV', true);
+  androidPairBtn.addEventListener('click', async () => {
+    const pairAddress = androidPairAddressInput.value.trim();
+    const code = androidPairCodeInput.value.trim();
+    if (!pairAddress || !code) {
+      showToast('Completa la dirección de emparejamiento y el código', true);
       return;
     }
     androidLog.textContent = '';
     setAndroidBusy(true);
     setSpinner(androidSpinner, true);
     try {
-      await api('POST', '/api/android/open-play-store', { tvIp });
-    } catch (err) {
-      showToast(err.message, true);
-      setAndroidBusy(false);
-      setSpinner(androidSpinner, false);
-    }
-  });
-
-  androidInstallApkBtn.addEventListener('click', async () => {
-    const tvIp = androidTvIpInput.value.trim();
-    const file = androidApkFile.files[0];
-    if (!tvIp) {
-      showToast('Completa la IP de la TV', true);
-      return;
-    }
-    if (!file) {
-      showToast('Elige un archivo .apk', true);
-      return;
-    }
-    androidLog.textContent = '';
-    setAndroidBusy(true);
-    setSpinner(androidSpinner, true);
-    const formData = new FormData();
-    formData.append('apk', file);
-    formData.append('tvIp', tvIp);
-    try {
-      const res = await fetch('/api/android/install-apk', { method: 'POST', body: formData });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || `Error ${res.status}`);
-      }
+      await api('POST', '/api/android/pair', { pairAddress, code });
     } catch (err) {
       showToast(err.message, true);
       setAndroidBusy(false);
