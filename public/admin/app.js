@@ -220,6 +220,7 @@
 
     const playlistHint = document.getElementById('playlist-editing-hint');
     if (playlistHint) playlistHint.textContent = screen.name ? `Editando: ${screen.name}` : '';
+    updatePreviewWidget(screen);
 
     renderCategories();
     renderSlides();
@@ -893,6 +894,23 @@
   // ---------------- Vista previa en vivo ----------------
   const previewWidget = document.getElementById('preview-widget');
   const previewToggle = document.getElementById('preview-toggle');
+  const previewIframe = document.getElementById('preview-iframe');
+  const previewFullscreenLink = document.getElementById('preview-fullscreen-link');
+  const previewScreenName = document.getElementById('preview-screen-name');
+
+  // Antes la vista previa estaba fija en "/player/1" sin importar qué
+  // pantalla se estuviera editando — con más de una pantalla, cambiar la
+  // cola de la pantalla 2 no se reflejaba acá (seguía mostrando la 1), algo
+  // fácil de confundir con "la pantalla 2 no se guardó". Se llama desde
+  // loadAll() cada vez que cambia state.selectedScreenId (ej. al apretar
+  // "Editar cola" de otra pantalla en la pestaña Pantallas).
+  function updatePreviewWidget(screen) {
+    if (!screen) return;
+    const path = `/player/${screen.id}`;
+    if (previewIframe.getAttribute('src') !== path) previewIframe.src = path;
+    previewFullscreenLink.href = path;
+    previewScreenName.textContent = screen.name || `Pantalla ${screen.id}`;
+  }
 
   const storedPreviewState = localStorage.getItem('previewCollapsed');
   // En pantallas chicas, si el usuario nunca lo tocó, parte minimizado para no tapar el contenido.

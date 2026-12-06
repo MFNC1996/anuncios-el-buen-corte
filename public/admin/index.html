@@ -277,10 +277,10 @@
     <div class="preview-widget__header">
       <span class="preview-widget__title">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
-        Vista previa en vivo
+        Vista previa en vivo — <span id="preview-screen-name">TV Mostrador</span>
       </span>
       <div class="preview-widget__actions">
-        <a href="/player/1" target="_blank" rel="noopener" title="Abrir a pantalla completa">
+        <a id="preview-fullscreen-link" href="/player/1" target="_blank" rel="noopener" title="Abrir a pantalla completa">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></svg>
         </a>
         <button id="preview-toggle" type="button" title="Minimizar">
@@ -290,7 +290,7 @@
     </div>
     <div class="preview-widget__body">
       <div class="tv-frame">
-        <iframe class="tv-screen" src="/player/1" title="Vista previa de la pantalla"></iframe>
+        <iframe id="preview-iframe" class="tv-screen" src="/player/1" title="Vista previa de la pantalla"></iframe>
       </div>
     </div>
   </div>

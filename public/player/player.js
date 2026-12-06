@@ -3,6 +3,9 @@
   const slideArea = document.getElementById('slide-area');
   const stageHeader = document.getElementById('stage-header');
   const stageTitle = document.getElementById('stage-title');
+  const clockEl = document.getElementById('clock');
+  const clockTimeEl = document.getElementById('clock-time');
+  const clockDateEl = document.getElementById('clock-date');
   const screenId = (location.pathname.match(/\/player\/(\d+)/) || [, '1'])[1];
   const PLACEHOLDER_PHOTO = '/shared/brand/placeholder.svg';
 
@@ -42,6 +45,28 @@
 
   function formatPrice(price) {
     return '$' + Number(price || 0).toLocaleString('es-CL');
+  }
+
+  // Formateado a mano (sin Intl.DateTimeFormat/toLocaleDateString con
+  // opciones) por la misma razón que el resto del reproductor evita sintaxis
+  // nueva: el navegador viejo de algunas TVs Samsung no soporta bien las
+  // opciones de localización, aunque sí soporte JS moderno en general.
+  const CLOCK_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const CLOCK_MONTH_NAMES = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+  ];
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function updateClock() {
+    if (!clockEl) return;
+    const now = new Date();
+    clockTimeEl.textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+    const dateText = CLOCK_DAY_NAMES[now.getDay()] + ' ' + now.getDate() + ' de ' + CLOCK_MONTH_NAMES[now.getMonth()];
+    clockDateEl.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
   }
 
   // El título del encabezado se calcula aparte y se aplica al #stage-header
@@ -390,6 +415,7 @@
   async function renderMosaic(screen) {
     clearTimeout(state.timer);
     stageHeader.hidden = true;
+    clockEl.hidden = true;
 
     const profile = await fetch(`/api/profiles/${screen.profile_id}`).then((r) => r.json());
     if (!profile.mosaic_image_path) {
@@ -414,6 +440,7 @@
     const screen = await fetch(`/api/screens/${screenId}`).then((r) => r.json());
     if (!screen) return;
     state.screen = screen;
+    clockEl.hidden = false;
 
     if (screen.profile && screen.profile.mode === 'mosaic') {
       await renderMosaic(screen);
@@ -494,6 +521,8 @@
   // igual (no depende de que esto funcione) y la carga de contenido se
   // reintenta sola hasta lograrlo.
   async function init() {
+    updateClock();
+    setInterval(updateClock, 1000);
     connectWs();
     for (;;) {
       try {
