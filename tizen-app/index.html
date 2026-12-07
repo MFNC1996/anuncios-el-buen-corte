@@ -10,7 +10,8 @@
 <body>
   <script>
     // IMPORTANTE: cambia esta IP si el servidor de la cartelera corre en otra
-    // máquina o tu red local cambia de rango.
+    // máquina o tu red local cambia de rango. server/routes/tizen.js la
+    // reemplaza automáticamente en cada deploy desde el panel.
     var PLAYER_URL = 'http://192.168.1.50:4010/player/1';
 
     // El botón "volver" del control remoto debe cerrar la app en TVs Samsung,
@@ -31,7 +32,135 @@
       /* API de energía no disponible fuera de una TV Tizen real */
     }
 
-    location.replace(PLAYER_URL);
+    // Después de un corte de luz, el router le reparte IPs nuevas a todo —
+    // la TV se reconecta sola, pero el PC del servidor también cambia de IP,
+    // y esta URL quedó grabada en la app con la IP VIEJA. Antes, eso dejaba
+    // la cartelera muerta hasta que alguien volviera a buscar la TV y
+    // reinstalara con la IP nueva a mano. Ahora, si la IP guardada no
+    // responde, se barre el resto de la misma subred (las IPs normalmente
+    // comparten los primeros 3 octetos aunque DHCP cambie el último) buscando
+    // a quien conteste /api/discover con el cuerpo esperado — si aparece, se
+    // sigue de largo con esa IP nueva, sin que nadie tenga que tocar nada.
+    var FETCH_TIMEOUT_MS = 1200;
+    var SCAN_BATCH_SIZE = 32;
+    var RETRY_DELAY_MS = 5000;
+    var LS_KEY = 'ebc_last_server_host';
+
+    function parseUrl(url) {
+      var m = url.match(/^https?:\/\/([^/:]+)(:(\d+))?(\/.*)?$/);
+      if (!m) return null;
+      return { host: m[1], port: m[3] || '80', path: m[4] || '/' };
+    }
+
+    function withTimeout(promise, ms) {
+      return new Promise(function (resolve, reject) {
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          reject(new Error('timeout'));
+        }, ms);
+        promise.then(
+          function (v) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(v);
+          },
+          function (e) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            reject(e);
+          }
+        );
+      });
+    }
+
+    // Confirma que quien responde en esa IP es de verdad este servidor (y no
+    // cualquier otro aparato de la red que por casualidad tenga algo
+    // escuchando en el puerto 4010) revisando la forma exacta de la
+    // respuesta, no solo que contestó algo.
+    function checkServerAt(host, port) {
+      var url = 'http://' + host + ':' + port + '/api/discover';
+      return withTimeout(fetch(url), FETCH_TIMEOUT_MS).then(function (res) {
+        if (!res.ok) throw new Error('bad status');
+        return res.json();
+      }).then(function (data) {
+        if (!data || data.app !== 'ebcorte-cartelera') throw new Error('bad body');
+        return true;
+      });
+    }
+
+    function scanSubnet(baseHost, port) {
+      var parts = baseHost.split('.');
+      if (parts.length !== 4) return Promise.resolve(null);
+      var prefix = parts[0] + '.' + parts[1] + '.' + parts[2] + '.';
+      var candidates = [];
+      for (var i = 1; i <= 254; i++) candidates.push(prefix + i);
+
+      var found = null;
+      var index = 0;
+
+      function nextBatch() {
+        if (found || index >= candidates.length) return Promise.resolve();
+        var batch = candidates.slice(index, index + SCAN_BATCH_SIZE);
+        index += SCAN_BATCH_SIZE;
+        return Promise.all(
+          batch.map(function (host) {
+            return checkServerAt(host, port).then(function () {
+              if (!found) found = host;
+            }).catch(function () {});
+          })
+        ).then(nextBatch);
+      }
+
+      return nextBatch().then(function () {
+        return found;
+      });
+    }
+
+    function go(url, host) {
+      try {
+        localStorage.setItem(LS_KEY, host);
+      } catch (e) {
+        /* almacenamiento no disponible, no es grave: solo se pierde el atajo del próximo arranque */
+      }
+      location.replace(url);
+    }
+
+    function boot() {
+      var baseline = parseUrl(PLAYER_URL);
+      if (!baseline) {
+        location.replace(PLAYER_URL);
+        return;
+      }
+
+      var cachedHost = null;
+      try {
+        cachedHost = localStorage.getItem(LS_KEY);
+      } catch (e) {
+        /* sin almacenamiento disponible, se sigue igual con la IP grabada */
+      }
+      var firstTryHost = cachedHost || baseline.host;
+
+      checkServerAt(firstTryHost, baseline.port).then(function () {
+        go('http://' + firstTryHost + ':' + baseline.port + baseline.path, firstTryHost);
+      }).catch(function () {
+        scanSubnet(baseline.host, baseline.port).then(function (foundHost) {
+          if (foundHost) {
+            go('http://' + foundHost + ':' + baseline.port + baseline.path, foundHost);
+          } else {
+            // nada respondió en toda la subred (el servidor sigue apagado,
+            // la red todavía no subió del todo tras el corte, etc.) —
+            // reintentar desde cero más adelante en vez de quedarse colgado.
+            setTimeout(boot, RETRY_DELAY_MS);
+          }
+        });
+      });
+    }
+
+    boot();
   </script>
 </body>
 </html>

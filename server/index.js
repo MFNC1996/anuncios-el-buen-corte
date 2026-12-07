@@ -38,6 +38,7 @@ const updateRouter = require('./routes/update');
 const androidRouter = require('./routes/android');
 const networkRouter = require('./routes/network');
 const profilesRouter = require('./routes/profiles');
+const discoverRouter = require('./routes/discover');
 
 const app = express();
 const PORT = process.env.PORT || 4010;
@@ -56,6 +57,7 @@ app.use('/api/update', updateRouter);
 app.use('/api/android', androidRouter);
 app.use('/api/network', networkRouter);
 app.use('/api/profiles', profilesRouter);
+app.use('/api/discover', discoverRouter);
 
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 app.use('/shared', express.static(path.join(__dirname, '..', 'public', 'shared')));
