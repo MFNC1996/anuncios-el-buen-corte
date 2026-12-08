@@ -410,10 +410,13 @@
 
 /* ---------- Imagen libre: un cartel con una imagen propia ---------- */
 .board--imagen {
-  /* Mismo margen exterior que .items-grid (ver más arriba) — antes la foto
-     iba pegada a los 4 bordes de la pantalla (con barras negras de letterbox
-     a los lados), inconsistente con el resto de los carteles, que siempre
-     respetan ese margen alrededor del precio/nombre del producto. */
+  /* A diferencia de portada/destacado/macoem, acá la franja del encabezado
+     (#stage-header, con el título que escriba el dueño) NUNCA se oculta —
+     ver headerTitleFor() en player.js — así que esto se comporta igual que
+     grilla/lista: la franja queda fija arriba, y este .board es solo el
+     cuerpo de abajo. Mismo margen exterior que .items-grid (antes la foto
+     iba pegada a los 4 bordes de la pantalla, con barras negras de
+     letterbox a los lados, inconsistente con el resto de los carteles). */
   padding: 0.8vh 1.5vw;
 }
 .imagen-libre-card {
@@ -434,31 +437,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.imagen-libre-title-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(27, 27, 31, 0.72);
-  padding: 1.6vh 2.4vw;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.imagen-libre-title {
-  /* Fuente distinta a la del resto de la cartelera a propósito (pedido del
-     dueño: "algo más moderno" para esta marca/distintivo) — Roboto ya viene
-     instalada tanto en Android TV como en el sistema de las TV Samsung (es
-     la que usa su propia interfaz), así que no hace falta bajar ninguna
-     fuente externa por internet para conseguirla. */
-  font-family: 'Roboto', 'Segoe UI', var(--ebc-font);
-  font-weight: 700;
-  font-size: 4vh;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ebc-surface);
-  text-align: center;
 }
 
 /* ---------- Mosaico: varias pantallas juntas, cada una recorta su pedazo de

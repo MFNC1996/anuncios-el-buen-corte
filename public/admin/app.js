@@ -441,8 +441,8 @@
             ? `<label class="slide-photo-field">Imagen (${slide.photo_path ? 'ya tiene una' : 'sin subir'})
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-action="slide-photo" data-slide-id="${slide.id}" />
               </label>
-              <label>Título / marca sobre la imagen (opcional)
-                <input type="text" value="${escapeHtml(slide.custom_title || '')}" placeholder="Ej: Nueva Temporada"
+              <label>Título en el encabezado (ej: Ofertas Cerdo)
+                <input type="text" value="${escapeHtml(slide.custom_title || '')}" placeholder="Novedades"
                   data-action="slide-custom-title" data-slide-id="${slide.id}" />
               </label>`
             : ''

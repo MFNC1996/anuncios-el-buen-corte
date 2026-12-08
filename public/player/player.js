@@ -112,7 +112,13 @@
 
   function headerTitleFor(slide) {
     if (FIXED_TITLES[slide.template_key]) return FIXED_TITLES[slide.template_key];
-    if (slide.template_key === 'portada' || slide.template_key === 'destacado' || slide.template_key === 'imagen' || slide.template_key === 'macoem') return null;
+    // "Imagen personalizada": la franja del encabezado (con su logo y su
+    // filete verde) tiene que quedar siempre, igual que en grilla/lista —
+    // el título lo escribe el dueño (mismo lugar donde en grilla aparece
+    // solo el nombre de la categoría), y si no escribió ninguno se usa un
+    // título genérico en vez de dejar la franja vacía o esconderla.
+    if (slide.template_key === 'imagen') return (slide.custom_title || '').trim() || 'Novedades';
+    if (slide.template_key === 'portada' || slide.template_key === 'destacado' || slide.template_key === 'macoem') return null;
     const category = state.categoriesById[slide.category_id];
     return category ? category.name : null;
   }
@@ -257,14 +263,15 @@
       </div>`;
   }
 
+  // El título va en la franja del encabezado (ver headerTitleFor), no acá
+  // encima de la foto — misma idea que grilla/lista, donde ese título es el
+  // nombre de la categoría y el cuerpo de abajo es solo el contenido.
   function renderImagenLibre(slide) {
     if (!slide.photo_path) return emptyStateHtml('Sube una imagen para este cartel desde el panel');
-    const title = (slide.custom_title || '').trim();
     return `
       <div class="board board--imagen">
         <div class="imagen-libre-card">
           <img class="imagen-libre-photo" src="${escapeHtml(slide.photo_path)}" alt="" />
-          ${title ? `<div class="imagen-libre-title-bar"><span class="imagen-libre-title">${escapeHtml(title)}</span></div>` : ''}
         </div>
       </div>`;
   }
