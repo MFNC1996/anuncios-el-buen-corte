@@ -440,6 +440,10 @@
           slide.template_key === 'imagen'
             ? `<label class="slide-photo-field">Imagen (${slide.photo_path ? 'ya tiene una' : 'sin subir'})
                 <input type="file" accept="image/png,image/jpeg,image/webp" data-action="slide-photo" data-slide-id="${slide.id}" />
+              </label>
+              <label>Título / marca sobre la imagen (opcional)
+                <input type="text" value="${escapeHtml(slide.custom_title || '')}" placeholder="Ej: Nueva Temporada"
+                  data-action="slide-custom-title" data-slide-id="${slide.id}" />
               </label>`
             : ''
         }
@@ -471,6 +475,8 @@
         await api('PUT', `/api/playlists/slides/${slideId}`, { animation_key: target.value });
       } else if (action === 'slide-duration') {
         await api('PUT', `/api/playlists/slides/${slideId}`, { duration_seconds: Number(target.value) });
+      } else if (action === 'slide-custom-title') {
+        await api('PUT', `/api/playlists/slides/${slideId}`, { custom_title: target.value });
       } else if (action === 'slide-photo') {
         const file = target.files[0];
         if (!file) return;

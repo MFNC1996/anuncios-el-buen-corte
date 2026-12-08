@@ -53,11 +53,11 @@ router.put('/slides/:slideId', (req, res) => {
   const existing = db.prepare('SELECT * FROM playlist_slides WHERE id = ?').get(req.params.slideId);
   if (!existing) return res.status(404).json({ error: 'Slide no encontrado' });
 
-  const { category_id, template_key, animation_key, duration_seconds, order_index } = req.body;
+  const { category_id, template_key, animation_key, duration_seconds, order_index, custom_title } = req.body;
 
   db.prepare(
     `UPDATE playlist_slides
-     SET category_id = ?, template_key = ?, animation_key = ?, duration_seconds = ?, order_index = ?
+     SET category_id = ?, template_key = ?, animation_key = ?, duration_seconds = ?, order_index = ?, custom_title = ?
      WHERE id = ?`
   ).run(
     category_id !== undefined ? category_id : existing.category_id,
@@ -65,6 +65,7 @@ router.put('/slides/:slideId', (req, res) => {
     animation_key ?? existing.animation_key,
     duration_seconds ?? existing.duration_seconds,
     order_index ?? existing.order_index,
+    custom_title !== undefined ? custom_title : existing.custom_title,
     req.params.slideId
   );
 

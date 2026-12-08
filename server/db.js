@@ -87,7 +87,14 @@ const businessInfoColumns = new Set(db.prepare('PRAGMA table_info(business_info)
 });
 
 const playlistSlidesColumns = new Set(db.prepare('PRAGMA table_info(playlist_slides)').all().map((c) => c.name));
-[['photo_path', 'photo_path TEXT']].forEach(([column, def]) => {
+[
+  ['photo_path', 'photo_path TEXT'],
+  // Título/marca opcional que el dueño puede ponerle a un cartel de "Imagen
+  // personalizada" — aparece superpuesto sobre la foto, en el mismo espacio
+  // donde los demás carteles muestran precio/nombre (ver renderImagenLibre
+  // en player.js).
+  ['custom_title', 'custom_title TEXT'],
+].forEach(([column, def]) => {
   if (!playlistSlidesColumns.has(column)) db.exec(`ALTER TABLE playlist_slides ADD COLUMN ${def}`);
 });
 

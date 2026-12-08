@@ -35,37 +35,153 @@
   display: none;
 }
 
-.board-header .logo-mini {
-  height: 10vh;
-  width: 10vh;
+/* Logo "moneda" en 3D de verdad: dos caras del mismo logo (una leída al
+   derecho, la otra pre-girada 180° para leerse al derecho cuando le toca
+   mirar al espectador desde "atrás") más un canto armado con 13 franjas
+   apiladas en profundidad (ver armarLasMonedas() en player.js, que las
+   agrega por JS) — técnica copiada tal cual del POS real de El Buen Corte
+   (su clase ".moneda" en css/estilos.css + el armado de ".canto" en
+   js/comun.js), no inventada de nuevo acá. Con una sola imagen rotando se
+   ve reflejada/al revés pasado el medio giro (efecto "ventilador"); con
+   esto se ve una moneda de verdad, con su canto, de perfil a mitad de giro
+   — "que tenga bordes".
+
+   Cada lugar donde se usa (encabezado, logo de esquina, portada, MACOEM) le
+   da su propio tamaño/fondo/sombra Y su propio "perspective" al elemento de
+   afuera (tiene que vivir ahí, nunca en ".moneda" mismo, o no se ve ningún
+   efecto 3D) a través de su propia clase "marco" (.logo-mini, .portada-logo,
+   .macoem-logo-img) — ".moneda" adentro solo se encarga de girar.
+*/
+.moneda {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: moneda-gira 10s linear infinite;
+}
+.moneda img,
+.moneda .canto {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  background: var(--ebc-surface);
-  box-shadow: 0 0.3vh 1vh rgba(0, 0, 0, 0.25);
-  flex: 0 0 auto;
+}
+.moneda img {
   object-fit: contain;
-  padding: 0.3vh;
-  animation: ebc-logo-spin 3s linear infinite;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.moneda img.cara {
+  transform: translateZ(var(--espesor-moneda, 0.3vh));
+}
+/* La de atrás, puesta al revés para que se lea derecha. */
+.moneda img.sello {
+  transform: rotateY(180deg) translateZ(var(--espesor-moneda, 0.3vh));
+}
+.moneda .canto {
+  background: linear-gradient(180deg, #a9743f 0%, #8b5a2b 45%, #5c3a1a 100%);
+  backface-visibility: visible;
+}
+.moneda .canto:nth-child(odd) {
+  background: linear-gradient(180deg, #b07c46 0%, #8f5e2f 45%, #613e1c 100%);
+}
+.moneda .canto:nth-child(6),
+.moneda .canto:nth-child(11) {
+  background: linear-gradient(180deg, #9c6a38 0%, #7e5126 45%, #533318 100%);
+}
+/* Las 4 franjas del medio en gris metálico, para que el canto se note como
+   borde plateado en vez de solo madera. */
+.moneda .canto:nth-child(3),
+.moneda .canto:nth-child(4),
+.moneda .canto:nth-child(14),
+.moneda .canto:nth-child(15) {
+  background: linear-gradient(180deg, #f2f2f2 0%, #c9cbce 35%, #8e9295 70%, #5e6164 100%);
+}
+.moneda .canto:nth-child(3) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.86));
+}
+.moneda .canto:nth-child(4) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.71));
+}
+.moneda .canto:nth-child(5) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.57));
+}
+.moneda .canto:nth-child(6) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.43));
+}
+.moneda .canto:nth-child(7) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.29));
+}
+.moneda .canto:nth-child(8) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.14));
+}
+.moneda .canto:nth-child(9) {
+  transform: translateZ(0);
+}
+.moneda .canto:nth-child(10) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.14));
+}
+.moneda .canto:nth-child(11) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.29));
+}
+.moneda .canto:nth-child(12) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.43));
+}
+.moneda .canto:nth-child(13) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.57));
+}
+.moneda .canto:nth-child(14) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.71));
+}
+.moneda .canto:nth-child(15) {
+  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.86));
 }
 
-/* Giro tipo moneda girando sobre una mesa: rota sobre su eje vertical (no
-   el giro plano de antes, que nunca mostraba un "canto" y se veía más como
-   un ventilador que como una moneda). El perspective() va adentro del mismo
-   transform (no en el padre) para no afectarle la perspectiva 3D a nada más
-   del encabezado/portada. Vive en el logo fijo, nunca en un elemento que se
-   anima/recorta junto con el contenido, así que no hay superposición ni
-   parpadeo con la transición del cartel.
-   */
-@keyframes ebc-logo-spin {
-  to {
-    transform: perspective(60vh) rotateY(360deg);
+@keyframes moneda-gira {
+  0%,
+  40% {
+    transform: rotateY(0deg);
+  }
+  50%,
+  90% {
+    transform: rotateY(180deg);
+  }
+  100% {
+    transform: rotateY(360deg);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .board-header .logo-mini,
-  .portada-logo {
+  .moneda {
     animation: none;
   }
+}
+
+.board-header .logo-mini,
+.corner-logo .logo-mini {
+  height: 11.5vh;
+  width: 11.5vh;
+  border-radius: 50%;
+  background: var(--ebc-surface);
+  box-shadow: 0 0.3vh 1vh rgba(0, 0, 0, 0.25);
+  flex: 0 0 auto;
+  padding: 0.3vh;
+  perspective: 50vh;
+  --espesor-moneda: 0.35vh;
+}
+
+/* El logo de la esquina (sin la franja roja detrás, a diferencia del que
+   vive adentro de #stage-header) necesita ser un poco más grande todavía
+   para notarse solo, en una TV grande visto de lejos. */
+.corner-logo .logo-mini {
+  height: 13.5vh;
+  width: 13.5vh;
+  perspective: 55vh;
+  --espesor-moneda: 0.4vh;
 }
 
 .board-header h2 {
@@ -292,17 +408,57 @@
   box-shadow: var(--ebc-shadow-lg);
 }
 
-/* ---------- Imagen libre: un cartel con una imagen propia, pantalla completa ---------- */
+/* ---------- Imagen libre: un cartel con una imagen propia ---------- */
 .board--imagen {
+  /* Mismo margen exterior que .items-grid (ver más arriba) — antes la foto
+     iba pegada a los 4 bordes de la pantalla (con barras negras de letterbox
+     a los lados), inconsistente con el resto de los carteles, que siempre
+     respetan ese margen alrededor del precio/nombre del producto. */
+  padding: 0.8vh 1.5vw;
+}
+.imagen-libre-card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 1vh;
+  overflow: hidden;
+  box-shadow: 0 0.15vh 0.3vh rgba(0, 0, 0, 0.07), 0 0.6vh 1.6vh rgba(0, 0, 0, 0.06);
+  background: var(--ebc-paper);
+}
+.imagen-libre-card .imagen-libre-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.imagen-libre-title-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(27, 27, 31, 0.72);
+  padding: 1.6vh 2.4vw;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #000;
 }
-.board--imagen .imagen-libre-photo {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+.imagen-libre-title {
+  /* Fuente distinta a la del resto de la cartelera a propósito (pedido del
+     dueño: "algo más moderno" para esta marca/distintivo) — Roboto ya viene
+     instalada tanto en Android TV como en el sistema de las TV Samsung (es
+     la que usa su propia interfaz), así que no hace falta bajar ninguna
+     fuente externa por internet para conseguirla. */
+  font-family: 'Roboto', 'Segoe UI', var(--ebc-font);
+  font-weight: 700;
+  font-size: 4vh;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ebc-surface);
+  text-align: center;
 }
 
 /* ---------- Mosaico: varias pantallas juntas, cada una recorta su pedazo de
@@ -448,9 +604,9 @@
 .portada-logo {
   width: 36vh;
   height: 36vh;
-  object-fit: contain;
   margin-bottom: 3vh;
-  animation: ebc-logo-spin 3s linear infinite;
+  perspective: 90vh;
+  --espesor-moneda: 1vh;
 }
 .portada-title {
   margin: 0;
@@ -481,20 +637,20 @@
   text-align: center;
 }
 .macoem-hex-wrap {
-  width: 36vh;
-  height: 36vh;
-  margin-bottom: 3vh;
+  width: 44vh;
+  height: 44vh;
+  margin-bottom: 3.4vh;
   animation: ebc-macoem-pulse 2.4s ease-in-out infinite;
 }
 .macoem-logo-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
   display: block;
-  /* Mismo giro "moneda sobre una mesa" que el logo de la carnicería (ver
-     ebc-logo-spin más arriba), para que la marca de MACOEM se sienta con
-     el mismo nivel de pulido que el resto de la cartelera. */
-  animation: ebc-logo-spin 3s linear infinite;
+  /* Mismo armado de moneda 3D que el logo de la carnicería (ver ".moneda"
+     más arriba), para que la marca de MACOEM se sienta con el mismo nivel
+     de pulido que el resto de la cartelera. */
+  perspective: 100vh;
+  --espesor-moneda: 1.2vh;
 }
 .macoem-wordmark {
   margin: 0;
@@ -544,8 +700,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .macoem-hex-wrap,
-  .macoem-logo-img {
+  .macoem-hex-wrap {
     animation: none;
   }
   .macoem-tagline,

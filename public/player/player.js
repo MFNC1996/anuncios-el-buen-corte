@@ -6,6 +6,7 @@
   const clockEl = document.getElementById('clock');
   const clockTimeEl = document.getElementById('clock-time');
   const clockDateEl = document.getElementById('clock-date');
+  const cornerLogo = document.getElementById('corner-logo');
   const screenId = (location.pathname.match(/\/player\/(\d+)/) || [, '1'])[1];
   const PLACEHOLDER_PHOTO = '/shared/brand/placeholder.svg';
 
@@ -45,6 +46,37 @@
 
   function formatPrice(price) {
     return '$' + Number(price || 0).toLocaleString('es-CL');
+  }
+
+  // Arma el logo giratorio en 3D ("moneda", ver templates.css): dos caras
+  // del mismo logo (".cara"/".sello") más 13 franjas de canto que el propio
+  // CSS reparte en profundidad con "translateZ" — técnica e implementación
+  // copiadas tal cual del POS real de El Buen Corte (ver monedaHtml/
+  // ponerleCantoALaMoneda/armarLasMonedas en su js/comun.js). El marcado
+  // acá solo pone las dos imágenes; las franjas de canto las agrega
+  // armarLasMonedas() después de insertar esto en el DOM (tanto para el
+  // logo fijo del encabezado/esquina en player/index.html como para el de
+  // portada/MACOEM, que se vuelven a insertar en cada cambio de cartel).
+  function monedaHtml(src, alt) {
+    return `<div class="moneda">
+      <img class="cara" src="${escapeHtml(src)}" alt="${escapeHtml(alt || '')}" />
+      <img class="sello" src="${escapeHtml(src)}" alt="" aria-hidden="true" />
+    </div>`;
+  }
+
+  function ponerleCantoALaMoneda(caja) {
+    if (!caja || caja.dataset.conCanto === 'si') return;
+    for (let i = 0; i < 13; i++) {
+      const disco = document.createElement('span');
+      disco.className = 'canto';
+      disco.setAttribute('aria-hidden', 'true');
+      caja.appendChild(disco);
+    }
+    caja.dataset.conCanto = 'si';
+  }
+
+  function armarLasMonedas() {
+    document.querySelectorAll('.moneda').forEach(ponerleCantoALaMoneda);
   }
 
   // Formateado a mano (sin Intl.DateTimeFormat/toLocaleDateString con
@@ -227,9 +259,13 @@
 
   function renderImagenLibre(slide) {
     if (!slide.photo_path) return emptyStateHtml('Sube una imagen para este cartel desde el panel');
+    const title = (slide.custom_title || '').trim();
     return `
       <div class="board board--imagen">
-        <img class="imagen-libre-photo" src="${escapeHtml(slide.photo_path)}" alt="" />
+        <div class="imagen-libre-card">
+          <img class="imagen-libre-photo" src="${escapeHtml(slide.photo_path)}" alt="" />
+          ${title ? `<div class="imagen-libre-title-bar"><span class="imagen-libre-title">${escapeHtml(title)}</span></div>` : ''}
+        </div>
       </div>`;
   }
 
@@ -239,7 +275,7 @@
       <div class="board board--macoem">
         <div class="macoem-content">
           <div class="macoem-hex-wrap">
-            <img class="macoem-logo-img" src="/shared/brand/macoem-logo.png" alt="MACOEM" />
+            <div class="macoem-logo-img">${monedaHtml('/shared/brand/macoem-logo.png', 'MACOEM')}</div>
           </div>
           <h1 class="macoem-wordmark">MACOEM</h1>
           <p class="macoem-tagline">Soluciones digitales para tu negocio</p>
@@ -252,7 +288,7 @@
     return `
       <div class="board board--portada">
         <div class="portada-content">
-          <img class="portada-logo" src="/shared/brand/logo.png" alt="El Buen Corte" />
+          <div class="portada-logo">${monedaHtml('/shared/brand/logo.png', 'El Buen Corte')}</div>
           <h1 class="portada-title">Carnicería El Buen Corte</h1>
           <p class="portada-sub">Loncoche — Calidad y frescura en cada corte</p>
         </div>
@@ -273,13 +309,21 @@
     return renderGrid(category);
   }
 
+  // El logo arriba a la izquierda nunca debe desaparecer: en los carteles
+  // con franja roja (categorías, horario, redes, QR) ya viene su propio
+  // logo adentro de #stage-header; en el resto (portada, destacado, imagen
+  // libre, macoem) esa franja se oculta entera, así que ahí se muestra en
+  // su lugar #corner-logo — exactamente uno de los dos a la vez, nunca
+  // ambos ni ninguno.
   function updateHeader(slide) {
     const title = headerTitleFor(slide);
     if (title) {
       stageTitle.textContent = title;
       stageHeader.hidden = false;
+      cornerLogo.hidden = true;
     } else {
       stageHeader.hidden = true;
+      cornerLogo.hidden = false;
     }
   }
 
@@ -319,6 +363,7 @@
     el.dataset.animation = slide.animation_key || 'fade';
     el.innerHTML = renderSlideHtml(slide);
     slideArea.appendChild(el);
+    armarLasMonedas();
 
     const previousEl = state.currentEl;
     // Forzar reflow ANTES de medir el grid (fitGridRows) — sin esto, en el
@@ -376,6 +421,7 @@
     const slide = state.slides[state.index];
     updateHeader(slide);
     state.currentEl.innerHTML = renderSlideHtml(slide);
+    armarLasMonedas();
     fitGridRows(state.currentEl);
   }
 
@@ -416,6 +462,7 @@
     clearTimeout(state.timer);
     stageHeader.hidden = true;
     clockEl.hidden = true;
+    cornerLogo.hidden = true;
 
     const profile = await fetch(`/api/profiles/${screen.profile_id}`).then((r) => r.json());
     if (!profile.mosaic_image_path) {
@@ -523,6 +570,11 @@
   async function init() {
     updateClock();
     setInterval(updateClock, 1000);
+    // Arma el canto de las monedas fijas (encabezado y logo de esquina) que
+    // ya están en el HTML desde el principio — las de portada/MACOEM se
+    // arman solas cada vez que su cartel se inserta (ver showSlide/
+    // rerenderCurrentSlide).
+    armarLasMonedas();
     connectWs();
     for (;;) {
       try {

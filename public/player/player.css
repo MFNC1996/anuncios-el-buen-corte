@@ -38,7 +38,11 @@ body {
   z-index: 10;
   background: rgba(0, 0, 0, 0.55);
   color: #fff;
-  padding: 1.2vh 1.8vw;
+  /* Agrandado: en una TV de 60"+ vista a la distancia normal de un local,
+     el tamaño anterior (pensado mirando una laptop de cerca) se veía
+     diminuto — los "vh/vw" escalan con la resolución de la TV, no con el
+     tamaño físico de la pantalla ni la distancia real del que mira. */
+  padding: 1.8vh 2.4vw;
   border-radius: var(--ebc-radius-lg);
   text-align: right;
   font-family: var(--ebc-font);
@@ -50,7 +54,7 @@ body {
 }
 
 .clock-time {
-  font-size: 4vh;
+  font-size: 6.2vh;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0.02em;
@@ -58,9 +62,36 @@ body {
 }
 
 .clock-date {
-  margin-top: 0.4vh;
-  font-size: 1.8vh;
+  margin-top: 0.5vh;
+  font-size: 2.6vh;
   font-weight: 500;
   letter-spacing: 0.03em;
   color: rgba(255, 255, 255, 0.85);
+}
+
+/* Logo fijo arriba a la izquierda — nunca debe desaparecer de la pantalla,
+   pase lo que pase con el cartel que esté mostrándose (ver updateHeader en
+   player.js): cuando la franja roja del encabezado está visible, ya trae su
+   propio logo adentro y este se oculta para no duplicarlo; en los carteles
+   que no tienen esa franja (portada, destacado, imagen libre, macoem) se
+   muestra este en su lugar, así siempre hay exactamente uno. Oculto también
+   en modo mosaico, mismo motivo que el reloj. */
+.corner-logo {
+  position: fixed;
+  top: 2vh;
+  left: 2vw;
+  z-index: 10;
+  pointer-events: none;
+  /* El aro blanco del logo (pensado para contrastar con la franja roja de
+     #stage-header) se perdía contra fondos claros como el de "portada" o
+     "imagen libre", que no tienen esa franja detrás — este halo oscuro le
+     da el mismo contraste sin ocupar todo el ancho de la pantalla. */
+  padding: 0.8vh;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: 0 0.4vh 1.4vh rgba(0, 0, 0, 0.22);
+}
+
+.corner-logo[hidden] {
+  display: none;
 }
