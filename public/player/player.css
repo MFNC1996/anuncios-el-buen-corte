@@ -82,14 +82,9 @@ body {
   left: 2vw;
   z-index: 10;
   pointer-events: none;
-  /* El aro blanco del logo (pensado para contrastar con la franja roja de
-     #stage-header) se perdía contra fondos claros como el de "portada" o
-     "imagen libre", que no tienen esa franja detrás — este halo oscuro le
-     da el mismo contraste sin ocupar todo el ancho de la pantalla. */
-  padding: 0.8vh;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.22);
-  box-shadow: 0 0.4vh 1.4vh rgba(0, 0, 0, 0.22);
+  /* Sin fondo propio ni sombra: el dueño pidió explícitamente que el logo
+     no lleve ningún halo detrás, se note bien o no contra lo que haya en
+     esa esquina. */
 }
 
 .corner-logo[hidden] {
