@@ -615,24 +615,35 @@
   text-align: center;
 }
 .macoem-hex-wrap {
-  width: 44vh;
-  height: 44vh;
+  width: 48vh;
+  height: 48vh;
   margin-bottom: 3.4vh;
   animation: ebc-macoem-pulse 2.4s ease-in-out infinite;
 }
 .macoem-logo-img {
+  /* A propósito UNA sola imagen, sin el armado de moneda 3D con canto que
+     usa el logo de la carnicería (".moneda", ver más arriba): ese logo es
+     redondo/ovalado y el canto circular le queda bien; el de MACOEM es un
+     hexágono con harto espacio transparente alrededor del trazo — forzarlo
+     dentro de un círculo (border-radius:50% en las caras) lo recortaba, y
+     los 13 discos del canto (con degradé gris casi blanco) se veían como un
+     halo redondo feo detrás de un logo que no es redondo. Objeto plano,
+     sin recorte ni fondo propio: se respeta la transparencia real del PNG
+     dondequiera que se ponga. */
   width: 100%;
   height: 100%;
+  object-fit: contain;
   display: block;
-  /* Mismo armado de moneda 3D que el logo de la carnicería (ver ".moneda"
-     más arriba), para que la marca de MACOEM se sienta con el mismo nivel
-     de pulido que el resto de la cartelera. */
-  perspective: 100vh;
-  --espesor-moneda: 1.2vh;
+  animation: macoem-logo-spin 3s linear infinite;
+}
+@keyframes macoem-logo-spin {
+  to {
+    transform: perspective(100vh) rotateY(360deg);
+  }
 }
 .macoem-wordmark {
   margin: 0;
-  font-size: 7.2vh;
+  font-size: 9vh;
   font-weight: 800;
   letter-spacing: 0.1em;
   background: linear-gradient(120deg, #ec1561, #e8112d);
@@ -641,8 +652,8 @@
   color: transparent;
 }
 .macoem-tagline {
-  margin: 1.4vh 0 0;
-  font-size: 3vh;
+  margin: 1.8vh 0 0;
+  font-size: 4.2vh;
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--ebc-ink-soft);
@@ -650,8 +661,8 @@
   animation: ebc-macoem-tagline-in 0.9s ease-out 0.4s forwards;
 }
 .macoem-contact {
-  margin: 1vh 0 0;
-  font-size: 2.2vh;
+  margin: 1.2vh 0 0;
+  font-size: 3.4vh;
   font-weight: 600;
   letter-spacing: 0.03em;
   color: #e8112d;
@@ -678,7 +689,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .macoem-hex-wrap {
+  .macoem-hex-wrap,
+  .macoem-logo-img {
     animation: none;
   }
   .macoem-tagline,

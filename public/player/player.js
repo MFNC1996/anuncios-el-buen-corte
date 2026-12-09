@@ -282,7 +282,7 @@
       <div class="board board--macoem">
         <div class="macoem-content">
           <div class="macoem-hex-wrap">
-            <div class="macoem-logo-img">${monedaHtml('/shared/brand/macoem-logo.png', 'MACOEM')}</div>
+            <img class="macoem-logo-img" src="/shared/brand/macoem-logo.png" alt="MACOEM" />
           </div>
           <h1 class="macoem-wordmark">MACOEM</h1>
           <p class="macoem-tagline">Soluciones digitales para tu negocio</p>
