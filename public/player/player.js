@@ -49,34 +49,20 @@
   }
 
   // Arma el logo giratorio en 3D ("moneda", ver templates.css): dos caras
-  // del mismo logo (".cara"/".sello") más 13 franjas de canto que el propio
-  // CSS reparte en profundidad con "translateZ" — técnica e implementación
-  // copiadas tal cual del POS real de El Buen Corte (ver monedaHtml/
-  // ponerleCantoALaMoneda/armarLasMonedas en su js/comun.js). El marcado
-  // acá solo pone las dos imágenes; las franjas de canto las agrega
-  // armarLasMonedas() después de insertar esto en el DOM (tanto para el
-  // logo fijo del encabezado/esquina en player/index.html como para el de
-  // portada/MACOEM, que se vuelven a insertar en cada cambio de cartel).
+  // del mismo logo (".cara"/".sello", la segunda pre-girada 180°) — técnica
+  // base copiada del POS real de El Buen Corte. Las 13 franjas de "canto"
+  // que el POS agrega además (simulando el espesor de la moneda) se
+  // probaron acá y se sacaron de nuevo: son discos perfectamente circulares,
+  // y el logo de la carnicería es una placa ovalada de bordes ondulados (no
+  // un círculo) — a mitad de giro, esos discos asomaban por fuera del
+  // contorno real del logo como un halo redondo. Con solo las dos caras ya
+  // se evita el problema original (una sola imagen rotando se ve reflejada/
+  // al revés pasado medio giro); sin canto no hay halo que mostrar.
   function monedaHtml(src, alt) {
     return `<div class="moneda">
       <img class="cara" src="${escapeHtml(src)}" alt="${escapeHtml(alt || '')}" />
       <img class="sello" src="${escapeHtml(src)}" alt="" aria-hidden="true" />
     </div>`;
-  }
-
-  function ponerleCantoALaMoneda(caja) {
-    if (!caja || caja.dataset.conCanto === 'si') return;
-    for (let i = 0; i < 13; i++) {
-      const disco = document.createElement('span');
-      disco.className = 'canto';
-      disco.setAttribute('aria-hidden', 'true');
-      caja.appendChild(disco);
-    }
-    caja.dataset.conCanto = 'si';
-  }
-
-  function armarLasMonedas() {
-    document.querySelectorAll('.moneda').forEach(ponerleCantoALaMoneda);
   }
 
   // Formateado a mano (sin Intl.DateTimeFormat/toLocaleDateString con
@@ -370,7 +356,6 @@
     el.dataset.animation = slide.animation_key || 'fade';
     el.innerHTML = renderSlideHtml(slide);
     slideArea.appendChild(el);
-    armarLasMonedas();
 
     const previousEl = state.currentEl;
     // Forzar reflow ANTES de medir el grid (fitGridRows) — sin esto, en el
@@ -428,7 +413,6 @@
     const slide = state.slides[state.index];
     updateHeader(slide);
     state.currentEl.innerHTML = renderSlideHtml(slide);
-    armarLasMonedas();
     fitGridRows(state.currentEl);
   }
 
@@ -577,11 +561,6 @@
   async function init() {
     updateClock();
     setInterval(updateClock, 1000);
-    // Arma el canto de las monedas fijas (encabezado y logo de esquina) que
-    // ya están en el HTML desde el principio — las de portada/MACOEM se
-    // arman solas cada vez que su cartel se inserta (ver showSlide/
-    // rerenderCurrentSlide).
-    armarLasMonedas();
     connectWs();
     for (;;) {
       try {

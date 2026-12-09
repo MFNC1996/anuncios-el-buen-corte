@@ -35,22 +35,24 @@
   display: none;
 }
 
-/* Logo "moneda" en 3D de verdad: dos caras del mismo logo (una leída al
-   derecho, la otra pre-girada 180° para leerse al derecho cuando le toca
-   mirar al espectador desde "atrás") más un canto armado con 13 franjas
-   apiladas en profundidad (ver armarLasMonedas() en player.js, que las
-   agrega por JS) — técnica copiada tal cual del POS real de El Buen Corte
-   (su clase ".moneda" en css/estilos.css + el armado de ".canto" en
-   js/comun.js), no inventada de nuevo acá. Con una sola imagen rotando se
-   ve reflejada/al revés pasado el medio giro (efecto "ventilador"); con
-   esto se ve una moneda de verdad, con su canto, de perfil a mitad de giro
-   — "que tenga bordes".
+/* Logo "moneda" en 3D: dos caras del mismo logo (una leída al derecho, la
+   otra pre-girada 180° para leerse al derecho cuando le toca mirar al
+   espectador desde "atrás") — técnica base copiada del POS real de El Buen
+   Corte. Con una sola imagen rotando se ve reflejada/al revés pasado el
+   medio giro (efecto "ventilador"); con dos caras no.
 
-   Cada lugar donde se usa (encabezado, logo de esquina, portada, MACOEM) le
-   da su propio tamaño/fondo/sombra Y su propio "perspective" al elemento de
-   afuera (tiene que vivir ahí, nunca en ".moneda" mismo, o no se ve ningún
-   efecto 3D) a través de su propia clase "marco" (.logo-mini, .portada-logo,
-   .macoem-logo-img) — ".moneda" adentro solo se encarga de girar.
+   El POS además simula el espesor de la moneda con 13 franjas de "canto"
+   apiladas en profundidad — se probó acá y se sacó de nuevo: son discos
+   perfectamente circulares, y los logos reales (la placa ovalada de bordes
+   ondulados de la carnicería, el hexágono de MACOEM) no son círculos
+   perfectos — a mitad de giro esas franjas asomaban por fuera del contorno
+   real como un halo redondo feo. Sin canto no hay halo que mostrar.
+
+   Cada lugar donde se usa (encabezado, logo de esquina, portada) le da su
+   propio tamaño/perspective al elemento de afuera (tiene que vivir ahí,
+   nunca en ".moneda" mismo, o no se ve ningún efecto 3D) a través de su
+   propia clase "marco" (.logo-mini, .portada-logo) — ".moneda" adentro solo
+   se encarga de girar.
 */
 .moneda {
   position: relative;
@@ -59,8 +61,7 @@
   transform-style: preserve-3d;
   animation: moneda-gira 10s linear infinite;
 }
-.moneda img,
-.moneda .canto {
+.moneda img {
   position: absolute;
   top: 0;
   right: 0;
@@ -69,8 +70,6 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-}
-.moneda img {
   object-fit: contain;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -81,64 +80,6 @@
 /* La de atrás, puesta al revés para que se lea derecha. */
 .moneda img.sello {
   transform: rotateY(180deg) translateZ(var(--espesor-moneda, 0.3vh));
-}
-.moneda .canto {
-  background: linear-gradient(180deg, #a9743f 0%, #8b5a2b 45%, #5c3a1a 100%);
-  backface-visibility: visible;
-}
-.moneda .canto:nth-child(odd) {
-  background: linear-gradient(180deg, #b07c46 0%, #8f5e2f 45%, #613e1c 100%);
-}
-.moneda .canto:nth-child(6),
-.moneda .canto:nth-child(11) {
-  background: linear-gradient(180deg, #9c6a38 0%, #7e5126 45%, #533318 100%);
-}
-/* Las 4 franjas del medio en gris metálico, para que el canto se note como
-   borde plateado en vez de solo madera. */
-.moneda .canto:nth-child(3),
-.moneda .canto:nth-child(4),
-.moneda .canto:nth-child(14),
-.moneda .canto:nth-child(15) {
-  background: linear-gradient(180deg, #f2f2f2 0%, #c9cbce 35%, #8e9295 70%, #5e6164 100%);
-}
-.moneda .canto:nth-child(3) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.86));
-}
-.moneda .canto:nth-child(4) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.71));
-}
-.moneda .canto:nth-child(5) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.57));
-}
-.moneda .canto:nth-child(6) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.43));
-}
-.moneda .canto:nth-child(7) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.29));
-}
-.moneda .canto:nth-child(8) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * 0.14));
-}
-.moneda .canto:nth-child(9) {
-  transform: translateZ(0);
-}
-.moneda .canto:nth-child(10) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.14));
-}
-.moneda .canto:nth-child(11) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.29));
-}
-.moneda .canto:nth-child(12) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.43));
-}
-.moneda .canto:nth-child(13) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.57));
-}
-.moneda .canto:nth-child(14) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.71));
-}
-.moneda .canto:nth-child(15) {
-  transform: translateZ(calc(var(--espesor-moneda, 0.3vh) * -0.86));
 }
 
 @keyframes moneda-gira {
@@ -163,13 +104,14 @@
 
 .board-header .logo-mini,
 .corner-logo .logo-mini {
+  /* El logo (logo.png) ya es una placa ovalada con su propio contorno
+     recortado (transparente afuera) — ponerle un fondo/círculo blanco
+     detrás (lo que había acá antes) no hace falta y además se nota como un
+     halo mal recortado en las puntas de la forma ondulada, que no es un
+     círculo perfecto. Sin fondo propio: se ve igual donde se lo ponga. */
   height: 11.5vh;
   width: 11.5vh;
-  border-radius: 50%;
-  background: var(--ebc-surface);
-  box-shadow: 0 0.3vh 1vh rgba(0, 0, 0, 0.25);
   flex: 0 0 auto;
-  padding: 0.3vh;
   perspective: 50vh;
   --espesor-moneda: 0.35vh;
 }
