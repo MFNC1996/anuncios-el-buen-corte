@@ -77,6 +77,20 @@ body {
   display: none;
 }
 
+/* Temperatura: a propósito chica, delgada y de un gris más apagado que el
+   número de la hora (que es grande, 700 y blanco puro) — para que a simple
+   vista nunca se confunda con la hora, aunque estén en la misma fila. */
+.clock-temp {
+  font-size: 3vh;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-temp[hidden] {
+  display: none;
+}
+
 .clock-time {
   font-size: 6.2vh;
   font-weight: 700;

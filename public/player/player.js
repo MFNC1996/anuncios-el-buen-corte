@@ -7,6 +7,7 @@
   const clockTimeEl = document.getElementById('clock-time');
   const clockDateEl = document.getElementById('clock-date');
   const clockWeatherEl = document.getElementById('clock-weather');
+  const clockTempEl = document.getElementById('clock-temp');
   const cornerLogo = document.getElementById('corner-logo');
   const screenId = (location.pathname.match(/\/player\/(\d+)/) || [, '1'])[1];
   const PLACEHOLDER_PHOTO = '/shared/brand/placeholder.svg';
@@ -103,8 +104,15 @@
       } else {
         clockWeatherEl.hidden = true;
       }
+      if (data && data.enabled && typeof data.tempC === 'number') {
+        clockTempEl.textContent = data.tempC + '°';
+        clockTempEl.hidden = false;
+      } else {
+        clockTempEl.hidden = true;
+      }
     } catch (err) {
       clockWeatherEl.hidden = true;
+      clockTempEl.hidden = true;
     }
   }
 
