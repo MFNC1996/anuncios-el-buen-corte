@@ -82,6 +82,10 @@ const businessInfoColumns = new Set(db.prepare('PRAGMA table_info(business_info)
 [
   ['background_image_path', 'background_image_path TEXT'],
   ['background_overlay_opacity', 'background_overlay_opacity INTEGER NOT NULL DEFAULT 80'],
+  // Ciudad que el dueño escribe para que el reloj de la cartelera muestre
+  // un emoji del clima (ver server/routes/weather.js) — vacío = sin clima,
+  // solo el reloj como antes.
+  ['weather_city', "weather_city TEXT NOT NULL DEFAULT ''"],
 ].forEach(([column, def]) => {
   if (!businessInfoColumns.has(column)) db.exec(`ALTER TABLE business_info ADD COLUMN ${def}`);
 });

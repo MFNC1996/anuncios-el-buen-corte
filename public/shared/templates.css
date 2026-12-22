@@ -378,7 +378,14 @@
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* "contain" (no "cover"): la imagen la sube el dueño tal cual, puede ser
+     un afiche o flyer con texto importante pegado a los bordes — con
+     "cover" (lo que había antes) una imagen que no calza con la proporción
+     del marco quedaba recortada arriba/abajo o a los lados, perdiendo justo
+     esa parte. Con "contain" se ve completa siempre, con el fondo "papel"
+     de la tarjeta (ver .imagen-libre-card) rellenando el sobrante en vez de
+     una barra negra. */
+  object-fit: contain;
 }
 
 /* ---------- Mosaico: varias pantallas juntas, cada una recorta su pedazo de

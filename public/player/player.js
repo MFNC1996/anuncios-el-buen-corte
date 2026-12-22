@@ -6,6 +6,7 @@
   const clockEl = document.getElementById('clock');
   const clockTimeEl = document.getElementById('clock-time');
   const clockDateEl = document.getElementById('clock-date');
+  const clockWeatherEl = document.getElementById('clock-weather');
   const cornerLogo = document.getElementById('corner-logo');
   const screenId = (location.pathname.match(/\/player\/(\d+)/) || [, '1'])[1];
   const PLACEHOLDER_PHOTO = '/shared/brand/placeholder.svg';
@@ -85,6 +86,26 @@
     clockTimeEl.textContent = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
     const dateText = CLOCK_DAY_NAMES[now.getDay()] + ' ' + now.getDate() + ' de ' + CLOCK_MONTH_NAMES[now.getMonth()];
     clockDateEl.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
+  }
+
+  // El servidor hace la consulta de verdad (geocodifica la ciudad y le
+  // pregunta a Open-Meteo) y la cachea — acá solo se pide ese resultado ya
+  // listo cada cierto rato. Si el dueño no escribió ninguna ciudad, o si
+  // falla la consulta sin que haya nada en caché todavía, simplemente se
+  // deja el espacio oculto: nunca debe romper ni tapar el reloj.
+  async function updateWeather() {
+    if (!clockWeatherEl) return;
+    try {
+      const data = await fetch('/api/weather').then((r) => r.json());
+      if (data && data.enabled && data.emoji) {
+        clockWeatherEl.textContent = data.emoji;
+        clockWeatherEl.hidden = false;
+      } else {
+        clockWeatherEl.hidden = true;
+      }
+    } catch (err) {
+      clockWeatherEl.hidden = true;
+    }
   }
 
   // El título del encabezado se calcula aparte y se aplica al #stage-header
@@ -511,6 +532,10 @@
       if (msg.event === 'content:changed') {
         await loadContent();
         rerenderCurrentSlide();
+        // Entre otras cosas, "settings" incluye la ciudad del clima — si el
+        // dueño la acaba de cambiar en el panel, que no haya que esperar
+        // hasta 15 min para verlo reflejado acá.
+        updateWeather();
       } else if (msg.event === 'playlist:changed' && msg.payload && msg.payload.playlist_id === state.playlistId) {
         await loadContent();
         await loadPlaylist({ keepIndex: false });
@@ -561,6 +586,10 @@
   async function init() {
     updateClock();
     setInterval(updateClock, 1000);
+    // El clima cambia pocas veces al día — cada 15 min alcanza de sobra, y
+    // así no se le pide a Open-Meteo en cada segundo como el reloj.
+    updateWeather();
+    setInterval(updateWeather, 15 * 60 * 1000);
     connectWs();
     for (;;) {
       try {

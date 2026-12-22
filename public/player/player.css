@@ -53,6 +53,30 @@ body {
   display: none;
 }
 
+.clock-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.8vw;
+}
+
+.clock-weather {
+  /* El glifo de los emoji de clima trae de fábrica bastante aire arriba y
+     abajo (distinto según el emoji: la luna/el sol no ocupan todo su propio
+     cuadro) — "display:flex" + centrado en este mismo elemento (no solo en
+     el de más afuera) es lo que de verdad lo centra respecto al número,
+     independiente de esos márgenes internos del tipo de letra. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 5vh;
+  line-height: 1;
+}
+
+.clock-weather[hidden] {
+  display: none;
+}
+
 .clock-time {
   font-size: 6.2vh;
   font-weight: 700;

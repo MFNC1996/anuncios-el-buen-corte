@@ -32,6 +32,7 @@ async function buildSettingsResponse(row) {
     whatsapp_qr_data_url,
     background_image_path: row.background_image_path,
     background_overlay_opacity: row.background_overlay_opacity,
+    weather_city: row.weather_city,
   };
 }
 
@@ -45,12 +46,13 @@ router.put('/', asyncRoute(async (req, res) => {
   const existing = db.prepare('SELECT * FROM business_info WHERE id = 1').get();
   if (!existing) return res.status(404).json({ error: 'Sin configuración' });
 
-  const { instagram, facebook, whatsapp_display, whatsapp_group_url, hours, background_overlay_opacity } = req.body;
+  const { instagram, facebook, whatsapp_display, whatsapp_group_url, hours, background_overlay_opacity, weather_city } =
+    req.body;
 
   db.prepare(
     `UPDATE business_info
      SET instagram = ?, facebook = ?, whatsapp_display = ?, whatsapp_group_url = ?, hours_json = ?,
-         background_overlay_opacity = ?
+         background_overlay_opacity = ?, weather_city = ?
      WHERE id = 1`
   ).run(
     instagram ?? existing.instagram,
@@ -58,9 +60,13 @@ router.put('/', asyncRoute(async (req, res) => {
     whatsapp_display ?? existing.whatsapp_display,
     whatsapp_group_url ?? existing.whatsapp_group_url,
     hours !== undefined ? JSON.stringify(hours) : existing.hours_json,
-    background_overlay_opacity ?? existing.background_overlay_opacity
+    background_overlay_opacity ?? existing.background_overlay_opacity,
+    weather_city ?? existing.weather_city
   );
 
+  // El clima depende de qué ciudad quedó guardada — si cambió, que el
+  // reproductor lo note y vuelva a pedir /api/weather en vez de esperar al
+  // próximo refresco por tiempo (ver fetchWeather en player.js).
   broadcast('content:changed', { entity: 'settings' });
   const updated = db.prepare('SELECT * FROM business_info WHERE id = 1').get();
   res.json(await buildSettingsResponse(updated));

@@ -777,6 +777,7 @@
   const localFacebook = document.getElementById('local-facebook');
   const localWhatsappDisplay = document.getElementById('local-whatsapp-display');
   const localWhatsappUrl = document.getElementById('local-whatsapp-url');
+  const localWeatherCity = document.getElementById('local-weather-city');
   const backgroundPreview = document.getElementById('background-preview');
   const backgroundFile = document.getElementById('background-file');
   const backgroundUploadBtn = document.getElementById('background-upload-btn');
@@ -790,6 +791,7 @@
     localFacebook.value = state.settings.facebook || '';
     localWhatsappDisplay.value = state.settings.whatsapp_display || '';
     localWhatsappUrl.value = state.settings.whatsapp_group_url || '';
+    localWeatherCity.value = state.settings.weather_city || '';
 
     updateBackgroundPreview(state.settings.background_image_path);
     const opacity = state.settings.background_overlay_opacity ?? 80;
@@ -888,6 +890,7 @@
         whatsapp_group_url: localWhatsappUrl.value.trim(),
         hours: state.settings.hours,
         background_overlay_opacity: Number(backgroundOpacity.value),
+        weather_city: localWeatherCity.value.trim(),
       });
       state.settings = updated;
       renderLocal();
